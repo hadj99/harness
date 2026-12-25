@@ -71,21 +71,6 @@ jobs:
           gradle wrapper --gradle-version 8.10.2 2>&1 | tee gradle-wrapper.log
           ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle-build.log
 
-      - name: Commit the build log for debugging
-        if: failure()
-        run: |
-          cd android
-          { java -version; echo "ANDROID_HOME=$ANDROID_HOME"; gradle --version; } > gradle-env.log 2>&1 || true
-          cd ..
-          git config user.name "pocket-harness-ci"
-          git config user.email "ci@pocketharness.local"
-          for f in android/gradle-wrapper.log android/gradle-build.log android/gradle-env.log android/publish-debug.log android/apk-resp.json; do
-            git add -f "$f" 2>/dev/null || true
-          done
-          git commit -m "CI: android build logs $(date -u '+%Y-%m-%d %H:%M')Z" || exit 0
-          git pull --rebase origin "$GITHUB_REF_NAME" || true
-          git push origin "HEAD:$GITHUB_REF_NAME" || true
-
       - name: Publish the APK into the repository
         if: env.skip != 'true'
         env:
@@ -120,6 +105,21 @@ jobs:
           fi
           mkdir -p releases
           cp "$apk" releases/PocketHarness.apk
+
+      - name: Commit logs for debugging
+        if: failure()
+        run: |
+          cd android
+          { java -version; echo "ANDROID_HOME=$ANDROID_HOME"; gradle --version; } > gradle-env.log 2>&1 || true
+          cd ..
+          git config user.name "pocket-harness-ci"
+          git config user.email "ci@pocketharness.local"
+          for f in android/gradle-wrapper.log android/gradle-build.log android/gradle-env.log android/publish-debug.log android/apk-resp.json; do
+            git add -f "$f" 2>/dev/null || true
+          done
+          git commit -m "CI: android build logs $(date -u '+%Y-%m-%d %H:%M')Z" || exit 0
+          git pull --rebase origin "$GITHUB_REF_NAME" || true
+          git push origin "HEAD:$GITHUB_REF_NAME" || true
 
       - uses: actions/upload-artifact@v4
         if: env.skip != 'true'
