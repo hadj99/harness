@@ -36,6 +36,11 @@ jobs:
           node-version: '22'
           cache: npm
 
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.skip != 'true'
+        with:
+          gradle-version: '8.10.2'
+
       - name: Build the offline client bundle
         if: env.skip != 'true'
         run: |
@@ -62,8 +67,19 @@ jobs:
         if: env.skip != 'true'
         run: |
           cd android
-          gradle wrapper --gradle-version 8.10.2 >/dev/null 2>&1 || gradle wrapper --gradle-version 8.10.2
-          ./gradlew assembleRelease --no-daemon
+          set -o pipefail
+          gradle wrapper --gradle-version 8.10.2 | tee gradle-wrapper.log
+          ./gradlew assembleRelease --no-daemon | tee gradle-build.log
+
+      - name: Commit the build log for debugging
+        if: failure()
+        run: |
+          git config user.name "pocket-harness-ci"
+          git config user.email "ci@pocketharness.local"
+          git add android/gradle-wrapper.log android/gradle-build.log 2>/dev/null || true
+          git commit -m "CI: android build logs $(date -u '+%Y-%m-%d %H:%M')Z" || exit 0
+          git pull --rebase origin "$GITHUB_REF_NAME" || true
+          git push origin "HEAD:$GITHUB_REF_NAME" || true
 
       - name: Publish the APK into the repository
         if: env.skip != 'true'

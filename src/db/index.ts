@@ -1,24 +1,30 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
-const databaseUrl = process.env.DATABASE_URL;
-
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required");
+// The database is only needed for the optional cloud backup. Create the pool lazily so
+// the app builds and runs without DATABASE_URL; /api/backup and /api/health report the
+// missing database themselves when used.
+function create() {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error("No database is configured on the server (DATABASE_URL missing). Backup is unavailable — chats are still saved on this phone.");
+  }
+  const pool = new Pool({ connectionString: databaseUrl });
+  if (process.env.NODE_ENV !== "production") {
+    (globalThis as typeof globalThis & { __arenaNextJsPostgresqlPool?: Pool }).__arenaNextJsPostgresqlPool = pool;
+  }
+  return drizzle(pool);
 }
 
-const globalForDb = globalThis as typeof globalThis & {
-  __arenaNextJsPostgresqlPool?: Pool;
-};
+type Db = ReturnType<typeof create>;
 
-export const pool =
-  globalForDb.__arenaNextJsPostgresqlPool ??
-  new Pool({
-    connectionString: databaseUrl,
-  });
+const globalForDb = globalThis as typeof globalThis & { __arenaNextJsDrizzle?: Db };
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__arenaNextJsPostgresqlPool = pool;
-}
-
-export const db = drizzle(pool);
+export const db: Db = new Proxy({} as Db, {
+  get(_target, prop, receiver) {
+    globalForDb.__arenaNextJsDrizzle ??= create();
+    const real = globalForDb.__arenaNextJsDrizzle as unknown as Record<string | symbol, unknown>;
+    const value = Reflect.get(real, prop, receiver);
+    return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(real) : value;
+  },
+});
