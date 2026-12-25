@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return loader.shouldInterceptRequest(view, request.getUrl());
+                return loader.shouldInterceptRequest(request.getUrl());
             }
         });
         web.loadUrl(START_URL);
