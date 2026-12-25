@@ -68,8 +68,8 @@ jobs:
         run: |
           cd android
           set -o pipefail
-          gradle wrapper --gradle-version 8.10.2 | tee gradle-wrapper.log
-          ./gradlew assembleRelease --no-daemon | tee gradle-build.log
+          gradle wrapper --gradle-version 8.10.2 2>&1 | tee gradle-wrapper.log
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle-build.log
 
       - name: Commit the build log for debugging
         if: failure()
