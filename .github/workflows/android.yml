@@ -68,14 +68,15 @@ jobs:
       - name: Publish the APK into the repository
         if: env.skip != 'true'
         run: |
+          # Pull first, then overwrite, so parallel CI runs never conflict on the binary.
+          git pull --rebase origin "$GITHUB_REF_NAME" || git pull --rebase origin "$GITHUB_REF_NAME"
           mkdir -p releases
           cp android/app/build/outputs/apk/release/app-release.apk releases/PocketHarness.apk
           git config user.name "pocket-harness-ci"
           git config user.email "ci@pocketharness.local"
           git add releases/PocketHarness.apk
           git commit -m "CI: PocketHarness APK build $(date -u '+%Y-%m-%d %H:%M')Z" || { echo "Nothing changed"; exit 0; }
-          git pull --rebase origin "$GITHUB_REF_NAME"
-          git push origin "HEAD:$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME" || { git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; }
 
       - uses: actions/upload-artifact@v4
         if: env.skip != 'true'
