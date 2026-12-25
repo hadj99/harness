@@ -74,9 +74,14 @@ jobs:
       - name: Commit the build log for debugging
         if: failure()
         run: |
+          cd android
+          { java -version; echo "ANDROID_HOME=$ANDROID_HOME"; gradle --version; } > gradle-env.log 2>&1 || true
+          cd ..
           git config user.name "pocket-harness-ci"
           git config user.email "ci@pocketharness.local"
-          git add android/gradle-wrapper.log android/gradle-build.log 2>/dev/null || true
+          for f in android/gradle-wrapper.log android/gradle-build.log android/gradle-env.log; do
+            git add -f "$f" 2>/dev/null || true
+          done
           git commit -m "CI: android build logs $(date -u '+%Y-%m-%d %H:%M')Z" || exit 0
           git pull --rebase origin "$GITHUB_REF_NAME" || true
           git push origin "HEAD:$GITHUB_REF_NAME" || true
