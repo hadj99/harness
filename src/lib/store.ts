@@ -118,7 +118,7 @@ export const get = () => state;
 export const isNative = () => typeof navigator !== "undefined" && /PocketHarness/i.test(navigator.userAgent);
 
 /** Where the app server lives. Change it in Settings → App server if you deploy elsewhere. */
-export const APP_SERVER = "https://pocket-harness.vercel.app";
+export const APP_SERVER = "https://pocket-harness-hadj99s-projects.vercel.app";
 
 /** Prefix for /api calls: a configured server, the bundled app's default server, or same origin. */
 export function apiBase(): string {
