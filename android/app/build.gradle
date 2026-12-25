@@ -34,6 +34,12 @@ android {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
     }
+
+    // aapt2 skips asset folders that start with an underscore by default - Next.js
+    // puts its chunks in _next/, so the skip rule must be turned off explicitly.
+    androidResources {
+        ignoreAssetsPattern '!.svn:!.git:!.ds_store!:!.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
 }
 
 dependencies {

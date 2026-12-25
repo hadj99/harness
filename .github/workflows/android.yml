@@ -71,6 +71,19 @@ jobs:
           gradle wrapper --gradle-version 8.10.2 2>&1 | tee gradle-wrapper.log
           ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle-build.log
 
+      - name: Verify the web assets made it into the APK
+        if: env.skip != 'true'
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          for needle in "assets/www/index.html" "assets/www/_next/static/chunks/" "assets/www/wllama.wasm"; do
+            if ! unzip -l "$apk" | grep -q "$needle"; then
+              echo "APK is missing $needle - aapt2 probably skipped an underscore path again."
+              unzip -l "$apk" | head -80
+              exit 1
+            fi
+          done
+          echo "Web assets verified inside the APK."
+
       - name: Publish the APK into the repository
         if: env.skip != 'true'
         env:
