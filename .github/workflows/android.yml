@@ -101,7 +101,8 @@ jobs:
                 '{message: $msg, branch: $branch, content: $content} + (if $sha != "" then {sha: $sha} else {} end)' \
                 > apk-payload.json
           gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/releases/PocketHarness.apk" --input apk-payload.json --jq .commit.sha
-          cp "$apk" releases/PocketHarness.apk 2>/dev/null || mkdir -p releases && cp "$apk" releases/PocketHarness.apk || true
+          mkdir -p releases
+          cp "$apk" releases/PocketHarness.apk
 
       - uses: actions/upload-artifact@v4
         if: env.skip != 'true'
