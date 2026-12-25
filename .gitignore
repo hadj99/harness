@@ -11,8 +11,10 @@ build/
 android/.gradle/
 android/build/
 android/app/build/
-android/app/release.keystore
 android/app/src/main/assets/www/
+android/*.log
+android/apk-payload.json
+android/ks-payload.json
 
 # misc
 .DS_Store

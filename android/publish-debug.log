@@ -1,6 +1,0 @@
---- publish 16:30:24
--rw-r--r-- 1 runner runner 4352579 Dec 25 16:30 android/app/build/outputs/apk/release/app-release.apk
-GET: 404
-b64 length: 5803440
-/home/runner/work/_temp/1297782c-40f4-43d8-ba1c-d5a180b953ca.sh: line 17: /usr/bin/jq: Argument list too long
-jq failed
