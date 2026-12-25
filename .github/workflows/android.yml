@@ -77,30 +77,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
-          test -f "$apk" || { echo "APK missing"; exit 1; }
-          ls -l "$apk"
-          # The Contents API replaces the file on the branch (race-free, no git push needed).
-          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+          dbg=android/publish-debug.log
+          echo "--- publish $(date -u '+%H:%M:%S')" > "$dbg"
+          ls -l "$apk" >> "$dbg" 2>&1
+          code_get=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/releases/PocketHarness.apk?ref=$GITHUB_REF_NAME")
-          if [ "$code" = "200" ]; then
+          echo "GET: $code_get" >> "$dbg"
+          if [ "$code_get" = "200" ]; then
             oldsha=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
               "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/releases/PocketHarness.apk?ref=$GITHUB_REF_NAME" | jq -r .sha)
+            echo "oldsha: $oldsha" >> "$dbg"
           else
             oldsha=""
           fi
           b64=$(base64 -w0 "$apk")
+          echo "b64 length: ${#b64}" >> "$dbg"
           jq -n --arg msg "CI: PocketHarness APK build $(date -u '+%Y-%m-%d %H:%M')Z" \
                 --arg branch "$GITHUB_REF_NAME" --arg content "$b64" --arg sha "$oldsha" \
                 '{message: $msg, branch: $branch, content: $content} + (if $sha != "" then {sha: $sha} else {} end)' \
-                > apk-payload.json
+                > apk-payload.json 2>> "$dbg" || { echo "jq failed" >> "$dbg"; exit 1; }
+          ls -l apk-payload.json >> "$dbg" 2>&1
           code=$(curl -s -w '%{http_code}' -o apk-resp.json -X PUT \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/releases/PocketHarness.apk" \
             --data-binary @apk-payload.json)
-          echo "PUT status: $code"
-          jq -r '.message // .commit.sha' apk-resp.json || cat apk-resp.json
-          if [ "$code" != "200" ] && [ "$code" != "201" ]; then
-            cp apk-resp.json android/publish-debug.log
+          rc=$?
+          echo "PUT: curl rc=$rc http=$code" >> "$dbg"
+          head -c 1500 apk-resp.json >> "$dbg" 2>&1
+          echo >> "$dbg"
+          if [ "$rc" -ne 0 ] || { [ "$code" != "200" ] && [ "$code" != "201" ]; }; then
             exit 1
           fi
           mkdir -p releases
