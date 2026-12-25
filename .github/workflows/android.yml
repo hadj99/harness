@@ -72,9 +72,15 @@ jobs:
           b64=$(base64 -w0 android/app/release.keystore)
           jq -n --arg msg "CI: store the APK signing keystore" --arg branch "$GITHUB_REF_NAME" --arg content "$b64" \
             '{message: $msg, branch: $branch, content: $content}' > ks-payload.json
-          curl -s -X PUT -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          code=$(curl -s -w '%{http_code}' -o android/ks-resp.json -X PUT \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/android/app/release.keystore" \
-            --data-binary @ks-payload.json --jq .commit.sha
+            --data-binary @ks-payload.json)
+          echo "Keystore PUT: $code"
+          if [ "$code" != "200" ] && [ "$code" != "201" ]; then
+            head -c 600 android/ks-resp.json
+            exit 1
+          fi
 
       - name: Build the APK
         if: env.skip != 'true'
@@ -146,7 +152,7 @@ jobs:
           cd ..
           git config user.name "pocket-harness-ci"
           git config user.email "ci@pocketharness.local"
-          for f in android/gradle-wrapper.log android/gradle-build.log android/gradle-env.log android/publish-debug.log android/apk-resp.json; do
+          for f in android/gradle-wrapper.log android/gradle-build.log android/gradle-env.log android/publish-debug.log android/apk-resp.json android/ks-resp.json; do
             git add -f "$f" 2>/dev/null || true
           done
           git commit -m "CI: android build logs $(date -u '+%Y-%m-%d %H:%M')Z" || exit 0
