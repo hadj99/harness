@@ -1,7 +1,7 @@
 "use client";
 import { addMessage, askConfirm, get, getLive, newChat, patchChat, patchMessage, set, setLive } from "./store";
 import { apiPost, endpoint, generate, type LLMMessage } from "./llm";
-import { recall, teach } from "./knowledge";
+import { extractPoints, recall, teach } from "./knowledge";
 import { isYouTube, learnFrom, readSource, search } from "./web";
 import { parseToolCall, runTool, toolGuide, type Run } from "./tools";
 import { writeFile } from "./terminal";
@@ -107,7 +107,8 @@ export async function send(chatId: string, text: string, mode: Mode, attachments
     const note = /^\s*(?:remember|note|learn) (?:this|that)\s*[:,]?\s+([\s\S]{4,})/i.exec(text);
     if (note && !urls.length) {
       teach(note[1].slice(0, 60), note[1], "note");
-      say("Saved to memory. I will use it from now on.", "memory");
+      const points = extractPoints(note[1], 3);
+      say(`Saved to memory. From now on I will use it when relevant.\n\nHere is what I took in:\n${points.map((p) => `• ${p}`).join("\n")}`, "memory");
       return;
     }
     // Common phone requests run directly, so even tiny models can "do" them.
@@ -132,18 +133,28 @@ export async function send(chatId: string, text: string, mode: Mode, attachments
         }
       }
       if (targets.length) {
-        const done: string[] = [];
+        const learned: { title: string; url: string; points: string[]; chars: number; how: string }[] = [];
+        const failed: string[] = [];
         for (const u of targets.slice(0, 5)) {
           ctrl.signal.throwIfAborted();
           status(`Studying ${new URL(u).hostname}…`);
           try {
-            const k = await learnFrom(u);
-            done.push(`✓ ${k.title} (${k.text.length.toLocaleString()} characters)`);
+            const { item, points, how } = await learnFrom(u);
+            learned.push({ title: item.title, url: u, points, chars: item.text.length, how });
           } catch (e) {
-            done.push(`✗ ${u}: ${e instanceof Error ? e.message : e}`);
+            failed.push(`✗ ${u}: ${e instanceof Error ? e.message : e}`);
           }
         }
-        say(`Here is what I studied:\n${done.join("\n")}\n\nAsk me anything about it. You can manage this in Library.`, "learned");
+        const parts: string[] = [];
+        if (learned.length) {
+          parts.push(
+            `Here is what I learned:\n\n${learned
+              .map((l) => `${l.title} (${l.chars.toLocaleString()} characters, ${l.how})\n${l.points.map((p) => `• ${p}`).join("\n")}`)
+              .join("\n\n")}\n\nSaved ${learned.length} ${learned.length === 1 ? "item" : "items"} to Library → Teach. Ask me anything about them.`,
+          );
+        }
+        if (failed.length) parts.push(`Could not learn:\n${failed.join("\n")}`);
+        say(parts.join("\n\n") || "Nothing to learn.", "learned");
         return;
       }
     }

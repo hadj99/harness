@@ -38,15 +38,17 @@ function Drawer({ open, close }: { open: boolean; close: () => void }) {
       {open && <div className="fixed inset-0 z-20 bg-black/60" onClick={close} />}
       <aside
         inert={!open}
-        className="fixed inset-y-0 left-0 z-30 flex w-[82%] max-w-xs flex-col gap-3 border-r p-3 transition-transform"
+        className="fixed inset-y-0 left-0 z-30 flex w-[82%] max-w-xs flex-col gap-3 border-r p-4 transition-transform"
         style={{ transform: open ? "none" : "translateX(-102%)", background: "var(--bg)", borderColor: "var(--line)" }}
       >
-        <div className="display text-xl">HISTORY</div>
+        <div className="display flex items-center justify-between text-xl">
+          HISTORY
+          <button className="chip ml-auto" onClick={() => { newChat(get().chats.find((c) => c.id === active)?.assistantId); go("chat"); close(); }}>+ new</button>
+        </div>
         <div className="flex gap-2">
           {(["chats", "images"] as const).map((v) => (
             <button key={v} className={`chip ${view === v ? "chip-on" : ""}`} onClick={() => setView(v)}>{v}</button>
           ))}
-          <button className="chip ml-auto" onClick={() => { newChat(get().chats.find((c) => c.id === active)?.assistantId); go("chat"); close(); }}>+ new</button>
         </div>
         {view === "chats" ? (
           <>
@@ -90,7 +92,7 @@ export default function App() {
 
   useEffect(() => {
     void load();
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production" && !(window as { NATIVE?: boolean }).NATIVE) {
       // register, then cache what was already loaded so the first visit also works offline
       void navigator.serviceWorker
         .register("/sw.js")
@@ -131,12 +133,12 @@ export default function App() {
         if (open && dx < -60) setOpen(false);
       }}
     >
-      <header className="flex items-center gap-3 border-b px-3 py-2" style={{ borderColor: "var(--line)" }}>
-        <button className="btn" aria-label="Open history" onClick={() => setOpen(true)}>☰</button>
-        <span className="display flex-1 text-lg">POCKET<span style={{ color: "var(--accent)" }}>●</span>HARNESS</span>
-        <button className="btn" aria-label="New chat" onClick={() => { newChat(get().chats.find((c) => c.id === get().activeChat)?.assistantId); go("chat"); }}>＋</button>
+      <header className="flex h-14 flex-none items-center gap-2 border-b px-3" style={{ borderColor: "var(--line)" }}>
+        <button className="btn !min-h-10 !px-3.5" aria-label="Open history" onClick={() => setOpen(true)}>☰</button>
+        <span className="display flex-1 truncate text-base">POCKET<span style={{ color: "var(--accent)" }}>●</span>HARNESS</span>
+        <button className="btn !min-h-10 !px-3.5" aria-label="New chat" onClick={() => { newChat(get().chats.find((c) => c.id === get().activeChat)?.assistantId); go("chat"); }}>＋</button>
       </header>
-      {loading && <div className="px-3 py-1 text-center text-sm" style={{ background: "var(--accent)", color: "var(--on)" }}>{loading}</div>}
+      {loading && <div className="flex-none px-3 py-1.5 text-center text-sm" style={{ background: "var(--accent)", color: "var(--on)" }}>{loading}</div>}
       <main className="min-h-0 flex-1">
         {tab === "chat" && <ChatView />}
         {tab === "browser" && <BrowserView />}
@@ -146,10 +148,10 @@ export default function App() {
         {tab === "library" && <LibraryView />}
         {tab === "settings" && <SettingsView />}
       </main>
-      <nav className="grid grid-cols-7 border-t pb-[env(safe-area-inset-bottom)]" style={{ borderColor: "var(--line)" }}>
+      <nav className="grid flex-none grid-cols-7 border-t pb-[env(safe-area-inset-bottom)]" style={{ borderColor: "var(--line)" }}>
         {TABS.map(([id, icon, label]) => (
-          <button key={id} onClick={() => go(id)} className="py-1.5 text-[0.68rem]" style={{ color: tab === id ? "var(--accent)" : "var(--muted)" }}>
-            <span className="block text-base leading-5">{icon}</span>
+          <button key={id} onClick={() => go(id)} className="flex flex-col items-center gap-0.5 py-2 text-[0.65rem]" style={{ color: tab === id ? "var(--accent)" : "var(--muted)" }}>
+            <span className="text-lg leading-none">{icon}</span>
             {label}
           </button>
         ))}

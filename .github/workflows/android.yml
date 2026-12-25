@@ -1,0 +1,84 @@
+name: Android APK
+
+# Builds the offline client bundle, wraps it in the native WebView app and
+# commits the signed APK to releases/PocketHarness.apk on the same branch.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "arena/a4cd5839-harness"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip when the Android project is absent
+        run: |
+          if [ ! -f android/app/build.gradle ]; then
+            echo "No Android project on this branch - skipping."
+            echo "skip=true" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: env.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        if: env.skip != 'true'
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build the offline client bundle
+        if: env.skip != 'true'
+        run: |
+          npm ci
+          npm run build:offline
+
+      - name: Bundle the app into the Android assets
+        if: env.skip != 'true'
+        run: |
+          mkdir -p android/app/src/main/assets
+          rm -rf android/app/src/main/assets/www
+          cp -r out android/app/src/main/assets/www
+
+      - name: Generate the signing keystore
+        if: env.skip != 'true'
+        run: |
+          keytool -genkeypair -v \
+            -keystore android/app/release.keystore \
+            -storepass pocketharness -keypass pocketharness \
+            -alias harness -keyalg RSA -keysize 2048 -validity 10950 \
+            -dname "CN=Pocket Harness, OU=AI, O=Pocket Harness, L=Algiers, C=DZ"
+
+      - name: Build the APK
+        if: env.skip != 'true'
+        run: |
+          cd android
+          gradle wrapper --gradle-version 8.10.2 >/dev/null 2>&1 || gradle wrapper --gradle-version 8.10.2
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Publish the APK into the repository
+        if: env.skip != 'true'
+        run: |
+          mkdir -p releases
+          cp android/app/build/outputs/apk/release/app-release.apk releases/PocketHarness.apk
+          git config user.name "pocket-harness-ci"
+          git config user.email "ci@pocketharness.local"
+          git add releases/PocketHarness.apk
+          git commit -m "CI: PocketHarness APK build $(date -u '+%Y-%m-%d %H:%M')Z" || { echo "Nothing changed"; exit 0; }
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - uses: actions/upload-artifact@v4
+        if: env.skip != 'true'
+        with:
+          name: PocketHarness-apk
+          path: releases/PocketHarness.apk

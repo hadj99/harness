@@ -130,9 +130,9 @@ export async function runTool(a: Args, run: Run, limit: number): Promise<string>
       return cut(`${p.title}\n${p.text}`);
     }
     case "learn": {
-      const k = await learnFrom(str(a.url));
+      const { item, points, how } = await learnFrom(str(a.url));
       run.tainted = true;
-      return `Saved to memory: ${k.title}`;
+      return `Learned "${item.title}" (${item.text.length.toLocaleString()} characters, ${how}). Key points:\n${points.map((p) => `- ${p}`).join("\n")}`;
     }
     case "remember":
       if (run.tainted && !(await askConfirm("Save to memory?", str(a.text).slice(0, 500)))) return "The user declined.";

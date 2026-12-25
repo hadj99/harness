@@ -48,6 +48,7 @@ export const initial: AppState = {
     maxSteps: 6,
     speakReplies: false,
     voiceLang: "en-US",
+    apiBase: "",
     syncCode: "",
   },
 };
@@ -111,6 +112,20 @@ export function merge(s: Partial<AppState>): AppState {
 }
 
 export const get = () => state;
+
+/* ---------- native app (offline bundle) ---------- */
+/** True inside the Android WebView, which tags its user agent with PocketHarness. */
+export const isNative = () => typeof navigator !== "undefined" && /PocketHarness/i.test(navigator.userAgent);
+
+/** Where the app server lives. Change it in Settings → App server if you deploy elsewhere. */
+export const APP_SERVER = "https://pocket-harness.vercel.app";
+
+/** Prefix for /api calls: a configured server, the bundled app's default server, or same origin. */
+export function apiBase(): string {
+  const s = state.settings.apiBase?.trim();
+  if (s) return s.replace(/\/+$/, "");
+  return isNative() ? APP_SERVER : "";
+}
 
 export function set(fn: (s: AppState) => Partial<AppState>) {
   state = { ...state, ...fn(state) };

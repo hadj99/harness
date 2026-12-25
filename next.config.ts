@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
+// STATIC_EXPORT=1 builds the offline client bundle that ships inside the Android APK.
+// The regular build keeps the COOP/COEP headers that the on-device engine needs.
+const staticConfig: NextConfig = {
+  output: "export",
+  images: { unoptimized: true },
+};
+
+const serverConfig: NextConfig = {
   async headers() {
     return [
       {
@@ -15,4 +22,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default process.env.STATIC_EXPORT ? staticConfig : serverConfig;

@@ -30,6 +30,7 @@ export default function BrowserView() {
     void browse(u, { fromUser: true }).catch(() => {});
   };
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- keep the address bar in sync with the page the AI navigated to
   useEffect(() => setUrl(page?.url.replace(/^search:/, "") ?? ""), [page]);
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -55,12 +56,12 @@ export default function BrowserView() {
         <button className={`chip ${control ? "chip-on" : ""}`} onClick={() => setLive(() => ({ userControl: !control }))}>
           {control ? "You have control · give back to AI" : "Take control"}
         </button>
-        <button className={`chip ${reader ? "chip-on" : ""}`} onClick={() => setReader(!reader)}>AI's text view</button>
-        {web && <button className="chip" onClick={() => { setNote("Learning…"); learnFrom(page.url).then((k) => setNote(`Learned: ${k.title}`), (e) => setNote(message(e))); }}>Teach AI this page</button>}
+        <button className={`chip ${reader ? "chip-on" : ""}`} onClick={() => setReader(!reader)}>AI&apos;s text view</button>
+        {web && <button className="chip" onClick={() => { setNote("Learning…"); learnFrom(page.url).then(({ item, points, how }) => setNote(`Learned “${item.title}” (${how}):\n${points.map((p) => `• ${p}`).join("\n")}`), (e) => setNote(message(e))); }}>Teach AI this page</button>}
         {web && <button className="chip" onClick={() => { const c = newChat(); void send(c.id, `Summarize ${page.url}`, "web"); go("chat"); }}>Summarize</button>}
         {web && <a className="chip" href={page.url} target="_blank" rel="noopener noreferrer">Open in Chrome</a>}
       </div>
-      {(note || error) && <div className="muted">{error || note}</div>}
+      {(note || error) && <div className="muted whitespace-pre-line">{error || note}</div>}
       {loading && <div className="muted animate-pulse">● Loading…</div>}
       <div className="min-h-0 flex-1 overflow-hidden rounded-xl border" style={{ borderColor: "var(--line)" }}>
         {!page ? (

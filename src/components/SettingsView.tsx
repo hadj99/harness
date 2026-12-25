@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { get, merge, patchSettings, set, useStore } from "@/lib/store";
+import { APP_SERVER, apiBase, get, merge, patchSettings, set, useStore } from "@/lib/store";
 import { rpc } from "@/lib/bridge";
 import type { Params, Settings } from "@/lib/types";
 import { Field, Screen, Toggle, message } from "./ui";
@@ -18,7 +18,7 @@ const SLIDERS: [keyof Params, string, number, number, number][] = [
   ["threads", "CPU threads (0 = auto)", 0, 8, 1],
 ];
 
-function text(s: Settings, k: "openrouterKey" | "customUrl" | "customKey" | "customModel" | "imageModel" | "bridgeUrl" | "bridgeToken" | "voiceLang", label: string, secret = false, placeholder = "") {
+function text(s: Settings, k: "openrouterKey" | "customUrl" | "customKey" | "customModel" | "imageModel" | "bridgeUrl" | "bridgeToken" | "voiceLang" | "apiBase", label: string, secret = false, placeholder = "") {
   return (
     <Field label={label}>
       <input className="input" type={secret ? "password" : "text"} autoComplete="off" autoCapitalize="off" placeholder={placeholder} value={s[k]} onChange={(e) => patchSettings({ [k]: e.target.value.trim() })} />
@@ -54,7 +54,7 @@ export default function SettingsView() {
     try {
       if (restore) {
         if (!s.syncCode) throw new Error("Paste your sync code first.");
-        const res = await fetch("/api/backup", { headers: { "x-sync-code": s.syncCode } });
+        const res = await fetch(`${apiBase()}/api/backup`, { headers: { "x-sync-code": s.syncCode } });
         const j = await res.json();
         if (!res.ok) throw new Error(j.error);
         if (!confirm("Replace chats, assistants and learned items with the backup?")) return;
@@ -67,7 +67,7 @@ export default function SettingsView() {
       } else {
         const { chats, assistants, knowledge, skills, files } = get();
         const slim = chats.map((c) => ({ ...c, messages: c.messages.map((m) => ({ ...m, images: undefined, attachments: undefined })) }));
-        const res = await fetch("/api/backup", { method: "PUT", headers: { "content-type": "application/json", "x-sync-code": code() }, body: JSON.stringify({ chats: slim, assistants, knowledge, skills, files }) });
+        const res = await fetch(`${apiBase()}/api/backup`, { method: "PUT", headers: { "content-type": "application/json", "x-sync-code": code() }, body: JSON.stringify({ chats: slim, assistants, knowledge, skills, files }) });
         const j = await res.json();
         if (!res.ok) throw new Error(j.error);
         setNote("Backed up. Keep your sync code safe.");
@@ -169,6 +169,13 @@ export default function SettingsView() {
         {text(s, "voiceLang", "Voice typing language", false, "en-US")}
         <p className="muted">Android voice typing may use Google&apos;s online service.</p>
         <Toggle label="Read replies aloud" on={s.speakReplies} onChange={(speakReplies) => patchSettings({ speakReplies })} />
+      </section>
+
+      <section className="card space-y-2">
+        <b>App server</b>
+        <p className="muted">The Android app runs the AI offline on your phone. Search, browsing, YouTube transcripts and backup use this server. Leave it empty for the default ({APP_SERVER.replace("https://", "")}).</p>
+        {text(s, "apiBase", "Server address", false, "https://your-deployment.vercel.app")}
+        <button className="btn" onClick={() => patchSettings({ apiBase: "" })}>Use default</button>
       </section>
 
       <section className="card space-y-2">

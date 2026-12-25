@@ -1,10 +1,17 @@
 "use client";
 import { get, set, uid } from "./store";
+import { generate } from "./llm";
+import type { Knowledge } from "./types";
 
-export function teach(title: string, text: string, source: string) {
-  const item = { id: uid(), title: title.slice(0, 140), source, text: text.slice(0, 60000), created: Date.now(), enabled: true };
+export function teach(title: string, text: string, source: string, summary?: string[]) {
+  const item = { id: uid(), title: title.slice(0, 140), source, text: text.slice(0, 60000), summary, created: Date.now(), enabled: true };
   set((s) => ({ knowledge: [item, ...s.knowledge.filter((k) => k.source !== source || source === "note")] }));
   return item;
+}
+
+/** Stores the bullets produced while learning, so they show up in Library and future recalls. */
+export function rememberSummary(id: string, points: string[]) {
+  set((s) => ({ knowledge: s.knowledge.map((k) => (k.id === id ? { ...k, summary: points } : k)) }));
 }
 
 const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
@@ -42,6 +49,56 @@ export function recall(query: string, budget: number): string {
     out += piece;
   }
   return out;
+}
+
+/** Picks informative sentences without any model, so learning still reports something offline. */
+export function extractPoints(text: string, max = 5): string[] {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  const sentences = clean.split(/(?<=[.!?])\s+/).filter((s) => s.length > 25 && s.length < 400);
+  if (!sentences.length) return [clean.slice(0, 220) + (clean.length > 220 ? "…" : "")];
+  const freq = new Map<string, number>();
+  for (const w of words(clean)) if (!STOP.has(w)) freq.set(w, (freq.get(w) ?? 0) + 1);
+  const scored = sentences.map((s, i) => {
+    const ws = words(s).filter((w) => !STOP.has(w));
+    const density = ws.reduce((sum, w) => sum + (freq.get(w) ?? 0), 0) / Math.max(ws.length, 1);
+    // earlier sentences carry titles and definitions; very long ones are usually boilerplate
+    return { s, score: density + Math.max(0, 2.5 - i * 0.25) - Math.max(0, s.length - 260) / 300 };
+  });
+  const trimmed = (s: string) => (s.length > 220 ? `${s.slice(0, 220).trimEnd()}…` : s);
+  return [...scored].sort((a, b) => b.score - a.score).slice(0, max).map((x) => trimmed(x.s));
+}
+
+const SUMMARY_SYSTEM =
+  "You condense source material for later recall. Reply with 3-6 short lines, each starting with '- '. Concrete key facts and takeaways only: no preamble, no closing remarks, no questions.";
+
+/** Uses the current model to pull the key points out of a learned item; falls back to a text scan. */
+export async function summarizeLearning(item: Knowledge): Promise<{ points: string[]; how: string }> {
+  const model = get().settings.defaultModel;
+  const ready = model && (model.provider !== "local" || get().localModels.some((m) => m.url === model.id));
+  if (model && ready) {
+    try {
+      const out = await generate(
+        model,
+        [
+          { role: "system", content: SUMMARY_SYSTEM },
+          { role: "user", content: `Source: ${item.title}\n\n${item.text.slice(0, 8000)}\n\nWhat are the key points to remember from this?` },
+        ],
+        () => {},
+        AbortSignal.timeout(90000),
+        350,
+      );
+      const points = out
+        .split("\n")
+        .map((l) => l.replace(/^[\s>*•\-–—\d.)\]]+/, "").trim())
+        .filter((l) => l.length > 8)
+        .slice(0, 6);
+      if (points.length >= 2) return { points, how: "read by the AI" };
+    } catch {
+      /* offline or too weak — use the scan below */
+    }
+  }
+  return { points: extractPoints(item.text), how: "key lines" };
 }
 
 /** JSONL you can use to fine-tune a model on a computer. */

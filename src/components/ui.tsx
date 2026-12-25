@@ -2,9 +2,11 @@
 import type { ReactNode } from "react";
 
 export const Screen = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div className="h-full overflow-y-auto p-4 space-y-3">
-    <h2 className="display text-2xl uppercase">{title}</h2>
-    {children}
+  <div className="h-full overflow-y-auto p-4 pb-8">
+    <div className="mx-auto max-w-xl space-y-4">
+      <h2 className="display text-xl uppercase">{title}</h2>
+      {children}
+    </div>
   </div>
 );
 
@@ -17,7 +19,7 @@ export const Field = ({ label, children }: { label: string; children: ReactNode 
 
 export function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-3 py-1 text-left">
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-3 py-1.5 text-left">
       <span>
         {label}
         {hint && <span className="muted block">{hint}</span>}

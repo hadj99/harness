@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { set, uid, useStore } from "@/lib/store";
-import { download, exportTraining, teach } from "@/lib/knowledge";
+import { download, exportTraining, rememberSummary, summarizeLearning, teach } from "@/lib/knowledge";
 import { learnFrom } from "@/lib/web";
 import { readAttachment } from "@/lib/files";
 import { listTools } from "@/lib/mcp";
@@ -24,17 +24,34 @@ export default function LibraryView() {
   const [online, setOnline] = useState<{ name: string; url: string }[]>([]);
   const [server, setServer] = useState({ name: "", url: "", token: "" });
   const [note, setNote] = useState("");
+  const [result, setResult] = useState<{ title: string; source: string; points: string[]; how: string; chars: number } | null>(null);
   const fail = (e: unknown) => setNote(message(e));
+
+  const report = async (title: string, source: string, chars: number, points: string[], how: string) => {
+    setResult({ title, source, points, how, chars });
+    setNote("");
+  };
+
+  const teachText = async (title: string, text: string, source: string) => {
+    const item = teach(title, text, source);
+    const { points, how } = await summarizeLearning(item);
+    rememberSummary(item.id, points);
+    await report(item.title, source, item.text.length, points, how);
+  };
 
   const teachInput = async () => {
     const t = input.trim();
     if (!t) return;
     setNote("Learning…");
+    setResult(null);
     try {
-      if (/^https?:\/\/\S+$/.test(t)) await learnFrom(t);
-      else teach(t.slice(0, 60), t, "note");
+      if (/^https?:\/\/\S+$/.test(t)) {
+        const { item, points, how } = await learnFrom(t);
+        await report(item.title, item.source, item.text.length, points, how);
+      } else {
+        await teachText(t.slice(0, 60), t, "note");
+      }
       setInput("");
-      setNote("Learned.");
     } catch (e) {
       fail(e);
     }
@@ -87,25 +104,66 @@ export default function LibraryView() {
 
       {tab === "teach" && (
         <>
-          <p className="muted">Give a web or YouTube link, or write how you want something done. The model weights do not change: the relevant parts are handed to the model when you ask.</p>
+          <p className="muted">Give a web or YouTube link, or write how you want something done. I read it, pull out the key points, and use them when you ask.</p>
           <textarea className="input" rows={3} placeholder="https://… or “When I ask for emails, keep them under 5 lines”" value={input} onChange={(e) => setInput(e.target.value)} />
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary" onClick={teachInput}>Teach</button>
             <label className="btn">
               From file
-              <input type="file" hidden accept=".pdf,text/*,.md,.json,.csv" onChange={(e) => { const f = e.target.files?.[0]; if (f) readAttachment(f).then((a) => { if (!a.text) throw new Error("Choose a text or PDF file."); teach(f.name, a.text, `file:${f.name}`); setNote("Learned."); }).catch(fail); }} />
+              <input
+                type="file"
+                hidden
+                accept=".pdf,text/*,.md,.json,.csv"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  setNote("Reading file…");
+                  readAttachment(f)
+                    .then(async (a) => {
+                      if (!a.text) throw new Error("Choose a text or PDF file.");
+                      setInput("");
+                      await teachText(f.name, a.text, `file:${f.name}`);
+                    })
+                    .catch(fail);
+                }}
+              />
             </label>
             <button className="btn" onClick={() => download("training.jsonl", exportTraining())}>Export for fine-tuning</button>
           </div>
+          {result && (
+            <div className="card space-y-2">
+              <div className="display text-xs uppercase tracking-wide" style={{ color: "var(--accent)" }}>What I learned</div>
+              <b className="block break-words">{result.title}</b>
+              <ul className="space-y-1.5">
+                {result.points.map((p, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="flex-none" style={{ color: "var(--accent)" }}>•</span>
+                    <span className="break-words">{p}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="muted">{result.source} · {(result.chars / 1000).toFixed(1)}k characters · {result.how} · saved to Library</div>
+            </div>
+          )}
           {knowledge.map((k) => (
-            <div key={k.id} className="card space-y-1">
-              <div className="break-words">{k.title}</div>
+            <details key={k.id} className="card space-y-1">
+              <summary className="cursor-pointer break-words font-medium">{k.title}</summary>
               <div className="muted break-all">{k.source} · {(k.text.length / 1000).toFixed(1)}k chars</div>
+              {k.summary?.length ? (
+                <ul className="space-y-1">
+                  {k.summary.map((p, i) => (
+                    <li key={i} className="flex gap-2">
+                      <span className="flex-none" style={{ color: "var(--accent)" }}>•</span>
+                      <span className="break-words">{p}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <div className="flex gap-2">
                 <button className={`chip ${k.enabled ? "chip-on" : ""}`} onClick={() => set((s) => ({ knowledge: s.knowledge.map((x) => (x.id === k.id ? { ...x, enabled: !x.enabled } : x)) }))}>{k.enabled ? "using" : "off"}</button>
                 <button className="chip" onClick={() => set((s) => ({ knowledge: s.knowledge.filter((x) => x.id !== k.id) }))}>forget</button>
               </div>
-            </div>
+            </details>
           ))}
           {!knowledge.length && <p className="muted">Nothing learned yet.</p>}
         </>

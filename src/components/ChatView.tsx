@@ -154,10 +154,10 @@ export default function ChatView() {
 
   return (
     <div className="dots flex h-full flex-col">
-      <div className="flex items-center gap-2 px-3 pt-2">
+      <div className="flex flex-none items-center gap-2 px-3 pb-1 pt-2">
         <select
           aria-label="Assistant"
-          className="input !w-auto !min-h-8 !py-1 text-sm"
+          className="input !w-auto !min-h-9 !py-1 text-sm"
           value={assistant.id}
           onChange={(e) => (chat ? patchChat(chat.id, () => ({ assistantId: e.target.value })) : setPending(e.target.value))}
         >
@@ -181,8 +181,8 @@ export default function ChatView() {
         {status && <div className="muted animate-pulse">● {status}</div>}
         <div ref={bottom} />
       </div>
-      <div className="space-y-2 border-t p-2" style={{ borderColor: "var(--line)", background: "var(--bg)" }}>
-        <div className="flex gap-1.5 overflow-x-auto">
+      <div className="flex-none space-y-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" style={{ borderColor: "var(--line)", background: "var(--bg)" }}>
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
           {MODES.map((m) => <button key={m} className={`chip ${mode === m ? "chip-on" : ""}`} onClick={() => setMode(m)}>{m}</button>)}
         </div>
         {(files.length > 0 || note) && (
@@ -191,7 +191,7 @@ export default function ChatView() {
             {note}
           </div>
         )}
-        <div className="flex items-end gap-1.5">
+        <div className="flex items-end gap-2">
           <label className="btn !px-3" aria-label="Attach files">
             ＋
             <input type="file" multiple hidden accept="image/*,video/*,audio/*,.pdf,text/*,.md,.json,.csv,.js,.ts,.py,.html,.css" onChange={(e) => { void attach(e.target.files); e.target.value = ""; }} />

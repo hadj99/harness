@@ -6,7 +6,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:offline": "bash scripts/build-offline.sh"
   },
   "dependencies": {
     "@fontsource/doto": "^5.3.1",

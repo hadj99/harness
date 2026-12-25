@@ -1,9 +1,9 @@
 "use client";
-import { getLive, setLive, type Page } from "./store";
-import { teach } from "./knowledge";
+import { apiBase, getLive, setLive, type Page } from "./store";
+import { rememberSummary, summarizeLearning, teach } from "./knowledge";
 
 async function api<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  const res = await fetch(apiBase() + url);
   const j = await res.json().catch(() => ({ error: `Request failed (${res.status})` }));
   if (!res.ok || j.error) throw new Error(j.error ?? "Request failed");
   return j as T;
@@ -67,8 +67,18 @@ export async function readSource(url: string): Promise<{ title: string; text: st
   return { title: p.title, text: p.text };
 }
 
-export async function learnFrom(url: string) {
+export interface LearnResult {
+  item: import("./types").Knowledge;
+  points: string[];
+  how: string;
+}
+
+/** Reads a page or video, stores it, then works out what was actually learned. */
+export async function learnFrom(url: string): Promise<LearnResult> {
   const { title, text } = await readSource(url);
   if (text.length < 80) throw new Error("There was not enough readable text at that address.");
-  return teach(title, text, url);
+  const item = teach(title, text, url);
+  const { points, how } = await summarizeLearning(item);
+  rememberSummary(item.id, points);
+  return { item, points, how };
 }

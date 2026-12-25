@@ -60,6 +60,8 @@ export interface Knowledge {
   title: string;
   source: string;
   text: string;
+  /** Short bullet list of key points, produced when the item was learned. */
+  summary?: string[];
   created: number;
   enabled: boolean;
 }
@@ -102,6 +104,8 @@ export interface Settings {
   maxSteps: number;
   speakReplies: boolean;
   voiceLang: string;
+  /** Server that serves /api for the offline Android bundle. Empty = same origin. */
+  apiBase: string;
   syncCode: string;
 }
 

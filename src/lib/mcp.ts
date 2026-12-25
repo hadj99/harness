@@ -1,5 +1,6 @@
 "use client";
 import type { McpServer } from "./types";
+import { apiBase } from "./store";
 
 interface Rpc {
   id?: number;
@@ -26,7 +27,7 @@ async function send(server: McpServer, message: object, session: string | null) 
     return { status: res.status, body: await res.text(), session: res.headers.get("mcp-session-id") };
   } catch {
     // CORS blocked: go through our proxy (public servers only)
-    const res = await fetch("/api/mcp", {
+    const res = await fetch(`${apiBase()}/api/mcp`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ url: server.url, token: server.token, session, message }),

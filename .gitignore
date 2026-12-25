@@ -1,0 +1,19 @@
+# dependencies and build outputs
+node_modules/
+.next/
+out/
+tsconfig.tsbuildinfo
+next-env.d.ts
+
+# android build artifacts (built in CI, see .github/workflows/android.yml)
+.gradle/
+build/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/release.keystore
+android/app/src/main/assets/www/
+
+# misc
+.DS_Store
+*.log
