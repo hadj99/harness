@@ -3,10 +3,15 @@ import { get, set, uid } from "./store";
 import { generate } from "./llm";
 import type { Knowledge } from "./types";
 
-export function teach(title: string, text: string, source: string, summary?: string[]) {
-  const item = { id: uid(), title: title.slice(0, 140), source, text: text.slice(0, 60000), summary, created: Date.now(), enabled: true };
+export function teach(title: string, text: string, source: string, summary?: string[], audience = "all") {
+  const item = { id: uid(), title: title.slice(0, 140), source, text: text.slice(0, 60000), summary, audience, created: Date.now(), enabled: true };
   set((s) => ({ knowledge: [item, ...s.knowledge.filter((k) => k.source !== source || source === "note")] }));
   return item;
+}
+
+/** Who an item is taught to: every assistant, or just one. */
+export function setAudience(id: string, audience: string) {
+  set((s) => ({ knowledge: s.knowledge.map((k) => (k.id === id ? { ...k, audience } : k)) }));
 }
 
 /** Stores the bullets produced while learning, so they show up in Library and future recalls. */
@@ -18,11 +23,12 @@ const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
 const STOP = new Set("the and for with that this what how you are can from have about your was were will would please tell me".split(" "));
 
 /** Picks the most relevant pieces of what the user has taught, within a character budget. */
-export function recall(query: string, budget: number): string {
+export function recall(query: string, budget: number, assistantId?: string): string {
   const terms = [...new Set(words(query).filter((w) => !STOP.has(w)))];
   const chunks: { title: string; text: string; tf: Map<string, number>; score: number }[] = [];
   for (const k of get().knowledge) {
     if (!k.enabled) continue;
+    if (k.audience && k.audience !== "all" && k.audience !== assistantId) continue;
     for (let i = 0; i < k.text.length; i += 600) {
       const text = k.text.slice(i, i + 700);
       const tf = new Map<string, number>();

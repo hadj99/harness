@@ -147,6 +147,18 @@ export function newChat(assistantId = "default", title = "New chat"): Chat {
   return chat;
 }
 
+/** A chat where several assistants reply, and can talk to each other. */
+export function newGroup(memberIds: string[]): Chat {
+  const names = memberIds
+    .map((id) => get().assistants.find((a) => a.id === id))
+    .filter(Boolean)
+    .map((a) => `${(a as Assistant).emoji} ${(a as Assistant).name}`)
+    .join(" ");
+  const chat: Chat = { id: uid(), title: names || "Group", assistantId: "group", members: memberIds, messages: [], updated: Date.now() };
+  set((s) => ({ chats: [chat, ...s.chats], activeChat: chat.id }));
+  return chat;
+}
+
 export const patchChat = (id: string, fn: (c: Chat) => Partial<Chat>) =>
   set((s) => ({ chats: s.chats.map((c) => (c.id === id ? { ...c, ...fn(c), updated: Date.now() } : c)) }));
 

@@ -18,25 +18,33 @@ export default function LibraryView() {
   const knowledge = useStore((s) => s.knowledge);
   const skills = useStore((s) => s.skills);
   const mcp = useStore((s) => s.mcp);
+  const assistants = useStore((s) => s.assistants);
   const [tab, setTab] = useState<"teach" | "skills" | "mcp">("teach");
+  const [target, setTarget] = useState("all");
   const [input, setInput] = useState("");
   const [skillUrl, setSkillUrl] = useState("");
   const [online, setOnline] = useState<{ name: string; url: string }[]>([]);
   const [server, setServer] = useState({ name: "", url: "", token: "" });
   const [note, setNote] = useState("");
-  const [result, setResult] = useState<{ title: string; source: string; points: string[]; how: string; chars: number } | null>(null);
+  const [result, setResult] = useState<{ title: string; source: string; points: string[]; how: string; chars: number; audience: string } | null>(null);
   const fail = (e: unknown) => setNote(message(e));
 
-  const report = async (title: string, source: string, chars: number, points: string[], how: string) => {
-    setResult({ title, source, points, how, chars });
+  const who = (audience: string) => {
+    if (audience === "all") return "all assistants";
+    const a = assistants.find((x) => x.id === audience);
+    return a ? `${a.name} only` : audience;
+  };
+
+  const report = async (title: string, source: string, chars: number, points: string[], how: string, audience: string) => {
+    setResult({ title, source, points, how, chars, audience });
     setNote("");
   };
 
   const teachText = async (title: string, text: string, source: string) => {
-    const item = teach(title, text, source);
+    const item = teach(title, text, source, undefined, target);
     const { points, how } = await summarizeLearning(item);
     rememberSummary(item.id, points);
-    await report(item.title, source, item.text.length, points, how);
+    await report(item.title, source, item.text.length, points, how, item.audience ?? "all");
   };
 
   const teachInput = async () => {
@@ -46,8 +54,8 @@ export default function LibraryView() {
     setResult(null);
     try {
       if (/^https?:\/\/\S+$/.test(t)) {
-        const { item, points, how } = await learnFrom(t);
-        await report(item.title, item.source, item.text.length, points, how);
+        const { item, points, how } = await learnFrom(t, target);
+        await report(item.title, item.source, item.text.length, points, how, item.audience ?? "all");
       } else {
         await teachText(t.slice(0, 60), t, "note");
       }
@@ -97,8 +105,10 @@ export default function LibraryView() {
 
   return (
     <Screen title="Library">
-      <div className="flex gap-1.5">
-        {(["teach", "skills", "mcp"] as const).map((t) => <button key={t} className={`chip ${tab === t ? "chip-on" : ""}`} onClick={() => setTab(t)}>{t === "mcp" ? "MCP servers" : t}</button>)}
+      <div className="seg">
+        {(["teach", "skills", "mcp"] as const).map((t) => (
+          <button key={t} className={`seg-btn ${tab === t ? "seg-on" : ""}`} onClick={() => setTab(t)}>{t === "mcp" ? "MCP servers" : t === "teach" ? "Teach" : "Skills"}</button>
+        ))}
       </div>
       {note && <div className="card">{note}</div>}
 
@@ -107,6 +117,10 @@ export default function LibraryView() {
           <p className="muted">Give a web or YouTube link, or write how you want something done. I read it, pull out the key points, and use them when you ask.</p>
           <textarea className="input" rows={3} placeholder="https://… or “When I ask for emails, keep them under 5 lines”" value={input} onChange={(e) => setInput(e.target.value)} />
           <div className="flex flex-wrap gap-2">
+            <select aria-label="Teach who" className="input !h-auto !w-auto !min-h-10 flex-1 !py-0 text-sm" value={target} onChange={(e) => setTarget(e.target.value)}>
+              <option value="all">All assistants</option>
+              {assistants.map((a) => <option key={a.id} value={a.id}>{a.emoji} {a.name} only</option>)}
+            </select>
             <button className="btn btn-primary" onClick={teachInput}>Teach</button>
             <label className="btn">
               From file
@@ -142,7 +156,7 @@ export default function LibraryView() {
                   </li>
                 ))}
               </ul>
-              <div className="muted">{result.source} · {(result.chars / 1000).toFixed(1)}k characters · {result.how} · saved to Library</div>
+              <div className="muted">{result.source} · {(result.chars / 1000).toFixed(1)}k characters · {result.how} · taught to {who(result.audience)}</div>
             </div>
           )}
           {knowledge.map((k) => (
@@ -159,7 +173,16 @@ export default function LibraryView() {
                   ))}
                 </ul>
               ) : null}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <select
+                  aria-label="Taught to"
+                  className="chip"
+                  value={k.audience ?? "all"}
+                  onChange={(e) => set((s) => ({ knowledge: s.knowledge.map((x) => (x.id === k.id ? { ...x, audience: e.target.value } : x)) }))}
+                >
+                  <option value="all">all assistants</option>
+                  {assistants.map((a) => <option key={a.id} value={a.id}>{a.name} only</option>)}
+                </select>
                 <button className={`chip ${k.enabled ? "chip-on" : ""}`} onClick={() => set((s) => ({ knowledge: s.knowledge.map((x) => (x.id === k.id ? { ...x, enabled: !x.enabled } : x)) }))}>{k.enabled ? "using" : "off"}</button>
                 <button className="chip" onClick={() => set((s) => ({ knowledge: s.knowledge.filter((x) => x.id !== k.id) }))}>forget</button>
               </div>

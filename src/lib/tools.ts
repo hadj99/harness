@@ -3,6 +3,7 @@ import { askConfirm, get } from "./store";
 import { learnFrom, readSource, search } from "./web";
 import { teach } from "./knowledge";
 import { rpc } from "./bridge";
+import { nativeAvailable, nativePhone } from "./native";
 import { runCommand, writeFile } from "./terminal";
 import { callTool } from "./mcp";
 
@@ -24,7 +25,13 @@ export function toolGuide(): string {
     `{"tool":"terminal","cmd":"ls"} - run a command in the workspace`,
   ];
   if (s.phoneEnabled) {
-    lines.push(`{"tool":"phone","action":"open_url|call|sms|email|maps|youtube|share|notify|copy","value":"...","body":"..."}`);
+    lines.push(`{"tool":"phone","action":"open_url|call|sms|maps|youtube|share|copy|paste|launch|vibrate","value":"...","body":"..."}`);
+    if (nativeAvailable()) {
+      lines.push(
+        `{"tool":"phone","action":"launch","value":"com.example.app"} - open an app by its package name`,
+        `{"tool":"phone","action":"paste"} - read what is in the clipboard`,
+      );
+    }
     if (s.bridgeToken) {
       lines.push(
         `{"tool":"phone","action":"apps"} - list installed apps`,
@@ -85,6 +92,16 @@ async function phone(a: Args, run: Run): Promise<string> {
     youtube: `https://www.youtube.com/results?search_query=${enc(value)}`,
   };
   const detail = JSON.stringify({ action, value, body: body || undefined, x: a.x, y: a.y }, null, 1);
+  // In the Android app these go through the native bridge (intents), no browser links needed.
+  if (nativeAvailable() && ["open_url", "call", "sms", "maps", "youtube", "share", "copy", "paste", "launch", "vibrate"].includes(action)) {
+    const ok = await allow(run, `Allow ${action} on your phone?`, detail);
+    if (!ok) return "The user declined.";
+    try {
+      return await nativePhone(action, value, body);
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  }
   if (links[action]) {
     // Always ask: Android only opens other apps from a tap.
     const ok = await askConfirm("Open on your phone?", detail, () => {

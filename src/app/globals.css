@@ -38,6 +38,9 @@ summary::-webkit-details-marker { display:none; }
   .chip { flex:none; display:inline-flex; align-items:center; min-height:32px; padding:4px 14px; border:1px solid var(--line); border-radius:999px; font-size:.8em; text-transform:capitalize; background:var(--card); transition:transform .08s ease; white-space:nowrap; }
   .chip:active { transform:scale(.94); }
   .chip-on { background:var(--fg); color:var(--bg); border-color:var(--fg); }
+  .seg { display:flex; background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:4px; gap:4px; }
+  .seg-btn { flex:1 1 0; display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:4px 14px; border-radius:999px; font-size:.85em; color:var(--muted); white-space:nowrap; }
+  .seg-on { background:var(--accent); color:var(--on); font-weight:600; }
   .no-scrollbar { scrollbar-width:none; }
   .no-scrollbar::-webkit-scrollbar { display:none; }
 }

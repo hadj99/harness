@@ -22,12 +22,17 @@ export interface Message {
   images?: string[];
   attachments?: Attachment[];
   meta?: string;
+  /** Which assistant wrote this (group chats show the name above the bubble). */
+  assistantId?: string;
+  assistantName?: string;
 }
 
 export interface Chat {
   id: string;
   title: string;
   assistantId: string;
+  /** Set when this is a group chat: the assistants that talk here. */
+  members?: string[];
   messages: Message[];
   updated: number;
 }
@@ -62,6 +67,8 @@ export interface Knowledge {
   text: string;
   /** Short bullet list of key points, produced when the item was learned. */
   summary?: string[];
+  /** Who this is taught to: "all", or one assistant's id. */
+  audience?: string;
   created: number;
   enabled: boolean;
 }

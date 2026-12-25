@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { APP_SERVER, apiBase, get, merge, patchSettings, set, useStore } from "@/lib/store";
+import { apiBase, get, merge, patchSettings, set, useStore } from "@/lib/store";
 import { rpc } from "@/lib/bridge";
 import type { Params, Settings } from "@/lib/types";
 import { Field, Screen, Toggle, message } from "./ui";
@@ -94,7 +94,7 @@ export default function SettingsView() {
         {install ? (
           <button className="btn btn-primary" onClick={() => install.prompt()}>Install app</button>
         ) : (
-          <p className="muted">In Chrome: ⋮ menu → “Add to Home screen” → Install.</p>
+          <p className="muted">Install the APK (releases/PocketHarness.apk), or in Chrome: ⋮ menu → “Add to Home screen” → Install.</p>
         )}
       </section>
 
@@ -172,10 +172,10 @@ export default function SettingsView() {
       </section>
 
       <section className="card space-y-2">
-        <b>App server</b>
-        <p className="muted">The Android app runs the AI offline on your phone. Search, browsing, YouTube transcripts and backup use this server. Leave it empty for the default ({APP_SERVER.replace("https://", "")}).</p>
+        <b>App server (optional)</b>
+        <p className="muted">The Android app does everything on the phone: chat, models, browsing, search, YouTube and learning need no server. A server is only used for cloud backup, if you ever host one.</p>
         {text(s, "apiBase", "Server address", false, "https://your-deployment.vercel.app")}
-        <button className="btn" onClick={() => patchSettings({ apiBase: "" })}>Use default</button>
+        <button className="btn" onClick={() => patchSettings({ apiBase: "" })}>Clear</button>
       </section>
 
       <section className="card space-y-2">

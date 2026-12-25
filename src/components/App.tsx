@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { get, load, newChat, set, setLive, useLive, useLoaded, useStore } from "@/lib/store";
+import { get, load, newChat, newGroup, set, setLive, useLive, useLoaded, useStore } from "@/lib/store";
 import ChatView from "./ChatView";
 import BrowserView from "./BrowserView";
 import CodeView from "./CodeView";
@@ -13,9 +13,12 @@ const TABS = [
   ["chat", "●", "Chat"],
   ["browser", "◎", "Browser"],
   ["code", "⌘", "Code"],
+  ["library", "▤", "Library"],
+] as const;
+
+const SIDE = [
   ["models", "⬢", "Models"],
   ["agents", "⁂", "Agents"],
-  ["library", "▤", "Library"],
   ["settings", "⚙", "Settings"],
 ] as const;
 
@@ -25,7 +28,9 @@ function Drawer({ open, close }: { open: boolean; close: () => void }) {
   const chats = useStore((s) => s.chats);
   const active = useStore((s) => s.activeChat);
   const running = useLive((l) => l.running);
+  const assistants = useStore((s) => s.assistants);
   const [view, setView] = useState<"chats" | "images">("chats");
+  const [groupPick, setGroupPick] = useState<string[] | null>(null);
   const [q, setQ] = useState("");
   const images = open && view === "images" ? chats.flatMap((c) => c.messages.flatMap((m) => (m.images ?? []).map((src) => ({ src, chat: c.id })))) : [];
   const pick = (id: string) => {
@@ -43,13 +48,45 @@ function Drawer({ open, close }: { open: boolean; close: () => void }) {
       >
         <div className="display flex items-center justify-between text-xl">
           HISTORY
-          <button className="chip ml-auto" onClick={() => { newChat(get().chats.find((c) => c.id === active)?.assistantId); go("chat"); close(); }}>+ new</button>
+          <button className="chip ml-auto" onClick={() => { const aid = get().chats.find((c) => c.id === active)?.assistantId; newChat(aid && aid !== "group" ? aid : "default"); go("chat"); close(); }}>+ new</button>
         </div>
-        <div className="flex gap-2">
-          {(["chats", "images"] as const).map((v) => (
-            <button key={v} className={`chip ${view === v ? "chip-on" : ""}`} onClick={() => setView(v)}>{v}</button>
+        <div className="grid grid-cols-3 gap-2">
+          {SIDE.map(([id, icon, label]) => (
+            <button key={id} className="btn !min-h-14 flex-col" onClick={() => { go(id); close(); }}>
+              <span className="text-base">{icon}</span>
+              <span className="text-xs">{label}</span>
+            </button>
           ))}
         </div>
+        <div className="seg">
+          {(["chats", "images"] as const).map((v) => (
+            <button key={v} className={`seg-btn ${view === v ? "seg-on" : ""}`} onClick={() => setView(v)}>{v}</button>
+          ))}
+        </div>
+        {view === "chats" && (
+          groupPick === null ? (
+            <button className="btn w-full" onClick={() => setGroupPick([])}>💬 New group chat</button>
+          ) : (
+            <div className="card space-y-2">
+              <b>Who is in the group?</b>
+              <div className="flex flex-wrap gap-1.5">
+                {assistants.map((a) => (
+                  <button
+                    key={a.id}
+                    className={`chip ${groupPick.includes(a.id) ? "chip-on" : ""}`}
+                    onClick={() => setGroupPick((p) => (p!.includes(a.id) ? p!.filter((x) => x !== a.id) : [...p!, a.id]))}
+                  >
+                    {a.emoji} {a.name}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button className="btn" onClick={() => setGroupPick(null)}>Cancel</button>
+                <button className="btn btn-primary" disabled={!groupPick.length} onClick={() => { newGroup(groupPick); setGroupPick(null); go("chat"); close(); }}>Create</button>
+              </div>
+            </div>
+          )
+        )}
         {view === "chats" ? (
           <>
             <input className="input" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -136,7 +173,7 @@ export default function App() {
       <header className="flex h-14 flex-none items-center gap-2 border-b px-3" style={{ borderColor: "var(--line)" }}>
         <button className="btn !min-h-10 !px-3.5" aria-label="Open history" onClick={() => setOpen(true)}>☰</button>
         <span className="display flex-1 truncate text-base">POCKET<span style={{ color: "var(--accent)" }}>●</span>HARNESS</span>
-        <button className="btn !min-h-10 !px-3.5" aria-label="New chat" onClick={() => { newChat(get().chats.find((c) => c.id === get().activeChat)?.assistantId); go("chat"); }}>＋</button>
+        <button className="btn !min-h-10 !px-3.5" aria-label="New chat" onClick={() => { const aid = get().chats.find((c) => c.id === get().activeChat)?.assistantId; newChat(aid && aid !== "group" ? aid : "default"); go("chat"); }}>＋</button>
       </header>
       {loading && <div className="flex-none px-3 py-1.5 text-center text-sm" style={{ background: "var(--accent)", color: "var(--on)" }}>{loading}</div>}
       <main className="min-h-0 flex-1">
@@ -148,7 +185,7 @@ export default function App() {
         {tab === "library" && <LibraryView />}
         {tab === "settings" && <SettingsView />}
       </main>
-      <nav className="grid flex-none grid-cols-7 border-t pb-[env(safe-area-inset-bottom)]" style={{ borderColor: "var(--line)" }}>
+      <nav className="grid flex-none grid-cols-4 border-t pb-[env(safe-area-inset-bottom)]" style={{ borderColor: "var(--line)" }}>
         {TABS.map(([id, icon, label]) => (
           <button key={id} onClick={() => go(id)} className="flex flex-col items-center gap-0.5 py-2 text-[0.65rem]" style={{ color: tab === id ? "var(--accent)" : "var(--muted)" }}>
             <span className="text-lg leading-none">{icon}</span>

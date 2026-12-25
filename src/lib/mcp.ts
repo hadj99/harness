@@ -1,6 +1,7 @@
 "use client";
 import type { McpServer } from "./types";
 import { apiBase } from "./store";
+import { nativeAvailable, nativeFetch } from "./native";
 
 interface Rpc {
   id?: number;
@@ -26,7 +27,11 @@ async function send(server: McpServer, message: object, session: string | null) 
     const res = await fetch(server.url, { method: "POST", headers, body: JSON.stringify(message) });
     return { status: res.status, body: await res.text(), session: res.headers.get("mcp-session-id") };
   } catch {
-    // CORS blocked: go through our proxy (public servers only)
+    // CORS blocked natively there is no CORS: use the Android bridge. Otherwise our server proxy.
+    if (nativeAvailable()) {
+      const r = await nativeFetch(server.url, "POST", JSON.stringify(message));
+      return { status: r.status, body: r.body, session: r.session ?? null };
+    }
     const res = await fetch(`${apiBase()}/api/mcp`, {
       method: "POST",
       headers: { "content-type": "application/json" },

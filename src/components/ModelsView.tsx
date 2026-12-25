@@ -72,8 +72,10 @@ export default function ModelsView() {
 
   return (
     <Screen title="Models">
-      <div className="flex gap-1.5">
-        {(["phone", "huggingface", "cloud"] as const).map((t) => <button key={t} className={`chip ${tab === t ? "chip-on" : ""}`} onClick={() => setTab(t)}>{t === "phone" ? "For my phone" : t}</button>)}
+      <div className="seg">
+        {(["phone", "huggingface", "cloud"] as const).map((t) => (
+          <button key={t} className={`seg-btn ${tab === t ? "seg-on" : ""}`} onClick={() => setTab(t)}>{t === "phone" ? "For my phone" : t}</button>
+        ))}
       </div>
       <p className="muted">Using: {current?.label ?? "nothing yet"}</p>
       {(loading || note) && <div className="card">{loading || note}</div>}
