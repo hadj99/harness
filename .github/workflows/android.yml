@@ -88,16 +88,20 @@ jobs:
 
       - name: Publish the APK into the repository
         if: env.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # Pull first, then overwrite, so parallel CI runs never conflict on the binary.
-          git pull --rebase origin "$GITHUB_REF_NAME" || git pull --rebase origin "$GITHUB_REF_NAME"
-          mkdir -p releases
-          cp android/app/build/outputs/apk/release/app-release.apk releases/PocketHarness.apk
-          git config user.name "pocket-harness-ci"
-          git config user.email "ci@pocketharness.local"
-          git add releases/PocketHarness.apk
-          git commit -m "CI: PocketHarness APK build $(date -u '+%Y-%m-%d %H:%M')Z" || { echo "Nothing changed"; exit 0; }
-          git push origin "HEAD:$GITHUB_REF_NAME" || { git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; }
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          ls -l "$apk"
+          # The Contents API is race-free: updating the file replaces it on the branch.
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/releases/PocketHarness.apk?ref=$GITHUB_REF_NAME" --jq .sha 2>/dev/null || true)
+          b64=$(base64 -w0 "$apk")
+          jq -n --arg msg "CI: PocketHarness APK build $(date -u '+%Y-%m-%d %H:%M')Z" \
+                --arg branch "$GITHUB_REF_NAME" --arg content "$b64" --arg sha "$sha" \
+                '{message: $msg, branch: $branch, content: $content} + (if $sha != "" then {sha: $sha} else {} end)' \
+                > apk-payload.json
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/releases/PocketHarness.apk" --input apk-payload.json --jq .commit.sha
+          cp "$apk" releases/PocketHarness.apk 2>/dev/null || mkdir -p releases && cp "$apk" releases/PocketHarness.apk || true
 
       - uses: actions/upload-artifact@v4
         if: env.skip != 'true'
